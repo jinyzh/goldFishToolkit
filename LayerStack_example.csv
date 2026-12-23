@@ -1,0 +1,5 @@
+layer,aliases,z_bottom_um,thickness_um,rs_ohm_sq,reference_layer,er_eff,c_area_fF_um2,c_edge_fF_um
+Plane,,0,0.5,,,,,
+Route1,Metal1|M1,1.5,0.5,0.08,Plane,4.0,,
+Route2,Metal2|M2,3,0.8,0.04,Route1,3.6,,
+Top,Metal3|TM,6.8,2,0.012,Route2,,0.012,0.024
