@@ -112,15 +112,9 @@ bash verify_goldFishToolkit.sh
 | 阶梯线与联动 / Taper and cross-probing | Virtuoso XL IC25.1 | 65 / 65 |
 | 原生画线预览 / Live Path and Wire | Virtuoso XL IC25.1 and IC26.1 | 通过 / Passed |
 
-Python 3.6.14 和 3.9.25 的导入器输出已交叉核对。GUI 检查在独立测试库中通过窗口 API 和控件回调完成，以上命令不包含 GUI 回放。<br>
-Importer output was compared on Python 3.6.14 and 3.9.25. The GUI checks used editor APIs and form callbacks in an isolated test library. The commands above do not replay the GUI session.
-
-虚拟显示器测试完成后，Virtuoso 退出阶段报告内存分配错误并超时。相同环境下不加载工具的对照也复现了该错误，原因待查。<br>
-After the GUI checks, Virtuoso reported a memory allocator error during shutdown and timed out. A control run without the toolkit reproduced the issue on the same virtual display setup. Its cause remains unresolved.
-
 ## 许可协议 / License
 
-goldFishToolkit 采用 [MIT + NO ANTHROPIC License（MITNA-1.0）](LICENSE)。第 2 条限制 Anthropic 及其他被排除方使用本项目，也限制通过 Claude 等服务处理项目内容。再分发和衍生作品须保留相应声明并遵守第 2 条。
+goldFishToolkit 采用 [MIT + NO ANTHROPIC License（MITNA-1.0）](LICENSE)。
 
 goldFishToolkit uses the [MIT + NO ANTHROPIC License (MITNA-1.0)](LICENSE). Section 2 restricts use by Anthropic and other excluded parties, including processing through services such as Claude. Retain the required notices and apply Section 2 to redistributions and derivative works.
 
