@@ -4,7 +4,7 @@
 
 [中文](#中文) · [English](#english) · [使用指南](docs/guide-zh.md) · [User guide](docs/guide-en.md)
 
-**在 Cadence Virtuoso 中双向选网，查看 DSPF 寄生参数和主要耦合网络。**<br>
+**在 Cadence Virtuoso 中查看 DSPF 寄生参数和主要耦合网络。**<br>
 **Select a net in either Virtuoso editor to see its parasitics and strongest coupling partners.**
 
 ![Net Inspector showing OUT and its seven coupling partners](docs/images/Net-Inspector.png)
@@ -15,7 +15,7 @@
 
 ### 快速开始
 
-1. 在 Linux 上准备 Cadence Virtuoso 和 `/usr/bin/python3`。支持 Python 3.6 或以上，仅使用标准库。保留 [goldFishToolkit.il](goldFishToolkit.il) 和 [gfParasitics.py](gfParasitics.py) 在同一目录。
+1. 在 Linux 上准备 Cadence Virtuoso 和 `/usr/bin/python3`。支持 Python 3.6 或以上。保留 [goldFishToolkit.il](goldFishToolkit.il) 和 [gfParasitics.py](gfParasitics.py) 在同一目录。
 2. 在 CIW 打开 **Tools → SKILL IDE… → File → Open**，选中 `goldFishToolkit.il`，在编辑区右键点 **Load**。无需修改启动文件。
 3. 从版图进入 **goldFishToolkit → Parasitics → Net Inspector…**，点 **Open schematic**。也可从原理图进入 **goldFishToolkit → Net Inspector…**，点 **Open layout**。
 4. 选择与当前顶层单元匹配的扁平 DSPF，点 **Load DSPF**。保持 **Auto sync** 勾选，在任一窗口选网。如果两个窗口都有选择，最近改变选择的一侧控制面板。
