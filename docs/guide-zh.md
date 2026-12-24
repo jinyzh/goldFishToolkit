@@ -4,7 +4,7 @@
 
 ## 首次加载与选网联动
 
-1. 如果当前会话的 **Net Inspector…** 已有 **Auto sync** 和 **Read layout**，直接进入第 2 步。首次使用或升级后，在 CIW 的 **Tools → SKILL IDE…** 中用 **File → Open** 打开仓库根目录的 [goldFishToolkit.il](../goldFishToolkit.il)。在编辑区右键选择 **Load**。同目录必须保留新版 `gfParasitics.py`。如果项目已自动加载工具，重启 Virtuoso 后即可使用。手动加载只在本次会话生效。
+1. 首次使用或升级后，在 CIW 的 **Tools → SKILL IDE…** 中用 **File → Open** 打开仓库根目录的 [goldFishToolkit.il](../goldFishToolkit.il)。在编辑区右键选择 **Load**。同目录必须保留新版 `gfParasitics.py`。如果项目已自动加载工具，重启 Virtuoso 后即可使用。手动加载只在本次会话生效。
 2. 从版图打开 **goldFishToolkit → Parasitics → Net Inspector…**。也可以在原理图打开 **goldFishToolkit → Net Inspector…**。面板可以一直开着，选网时无需关闭。
 3. 点 **Open schematic** 或 **Open layout** 打开同库、同名顶层单元的另一视图。已有对应窗口时切到该窗口，否则以只读方式打开默认视图。非默认视图请先手动打开。
 4. 点文件框旁的 **…** 选择 DSPF，点 **Load DSPF**。顶层单元名须与 `.SUBCKT` 完全一致。未加载网表时仍可按同名网络同步高亮，寄生值显示为短横线。
@@ -14,9 +14,34 @@
 
 两边都有选择时，最近改变选择的一侧控制面板。只切换窗口不会切网。若在同一轮检查中两边都改变了选择，优先使用当前编辑窗口，必要时可用两个 **Read** 按钮指定来源。同一网络可选多个图形。清空当前选择或选中多个不同网络时，工具清除结果，避免沿用另一侧的旧选择。高亮本身不会改动另一侧的选择集。
 
-如果显示 **No OA net**，说明所选对象没有可读取的网络连接。可选同网其他已连接图形，或直接在面板中用 **Inspect net** 查询。工具不根据金属位置猜测网名。
-
 ![使用自建示例的 Net Inspector 面板](images/Net-Inspector.png)
+
+## 无 OA 网名时反查 DSPF
+
+升级时同时替换 `goldFishToolkit.il` 和 `gfParasitics.py`，重新加载脚本并再点 **Load DSPF**。确认 **indexed DSPF points** 大于零。坐标必须与当前版图的单位、原点、方向一致。若无法确认，请关闭 **Infer unassigned nets** 和 **DSPF points if no shapes**。
+
+保持 **Auto sync**、**Infer unassigned nets** 和 **Trace metal + vias** 勾选。在版图中一次选择一个矩形、Polygon、Path、PathSeg 或 Via。修改图形后用 **Read layout** 重新查询。程序按以下顺序查找，结果只用于显示，不改变 OA 连接。
+
+| 优先级 | 面板显示与依据 |
+| --- | --- |
+| 1 | **Layout** 使用 OA 网络名与会话映射。已明确赋网的图形不会被坐标结果覆盖。 |
+| 2 | **Pin / label** 采用同层接触的 Pin 或文字原点在所选轮廓内且能对应 DSPF 网名的 Label。 |
+| 3 | **XY + layer** 优先匹配明确给出 `LAYER=层名` 或 `$LAYER=层名` 的同层节点。**XY only** 来自没有层号的平面坐标，存在跨层误判的可能。 |
+| 4 | **Connected** 只在直接匹配无结果时启用。沿本编辑层内相接的同层 drawing、pin 图形及工艺定义明确的标准或自定义 Via 继续查找。Via 的原点必须在两侧金属轮廓内。 |
+
+索引包含带有效坐标的 `*|S`、`*|P` 和 `*|I` 节点。每网按层和坐标去重。反查使用完整索引，显示采样点仍限每网 64 个。程序先按空间区域筛选，再判断点是否落在实际轮廓内，边界也算命中。没有坐标的节点不会参与位置匹配。
+
+同一优先级有多个候选，或无层号的命中点全部与当前编辑层内的其他层金属重叠时，会打开 **Net candidates**。查看网名、依据、命中数和总电容后，选中一行并点 **Inspect candidate**。取消后可用 **Read layout** 重试。命中数量不能代表电气连接的可靠性。无法匹配时使用 **Inspect net** 或 **Map names…**。
+
+![候选网络窗口](images/Net-candidates.png)
+
+**边界条件**　图形追踪最多访问 128 个对象，限制邻域规模和复杂轮廓，不递归展开实例，不推测普通 Via 图形、阵列或无层定义的连接。达到限制时请缩小选区。坐标重叠检查仅能看到当前编辑层的相关图形。检查推断结果时，请以 OA 连通性、LVS 或提取工具为准。
+
+## 层级网络
+
+从 **Inspect net** 选择 `XI3/DD` 一类完整路径。版图按普通实例逐级定位，旋转和镜像会反映到顶层。默认先匹配实际实例名，必要时尝试去除 SPICE 子电路前缀 X。网名优先精确匹配，大小写不同且只有一种匹配时可回退。不会把一个未解析的层级网络绑定到顶层的同名末段。
+
+打开顶层原理图后点 **Open child**，可打开对应子单元的默认 schematic 视图并高亮内部导线。已有窗口会复用，新开窗口为只读。对于耦合网，先点 **Inspect selected peer**。批量反标只在顶层原理图标注有导线的本级网络，单独统计子路径。若只有总线而无独立位线、存在未映射的提取器网名或找不到实例，请使用 **Map names…** 核对完整路径。子单元窗口只用于查看，自动跟随的目标仍是原顶层。
 
 ## 读懂寄生数据
 
@@ -43,14 +68,27 @@
 
 - **Map names…** 可关联三个不同的名字。选择 DSPF 网络，点 **Look up** 查看当前值。分别用 **Use layout selection** 和 **Use schematic selection** 复制两个窗口的网名，确认后点 **Apply**。选中已有映射点 **Remove** 可恢复同名匹配。多条 DSPF 映射对应同一版图或原理图网名时，自动跟随会提示歧义，请手动指定 DSPF 网络。映射保存在会话内，加载另一顶层名称时重置。
 - **Labels** 控制临时文字。**Clear highlights** 清除当前查询的标记。关闭面板也会清除本面板的标记。工具不会把标注写入设计或更改仿真连接。
-- 优先高亮当前编辑层中已关联到网络的 OA 图形。若版图无对应图形，勾选 **DSPF points if no shapes** 可显示每个网络最多 64 个提取节点的采样位置。**DSPF points only** 表示只定位坐标，没有确认金属连接。坐标必须与版图共用原点、方向和 μm 单位，否则请关闭该选项。该功能不展开子单元、不自动追踪无网络属性的金属，也不替代 LVS。
+- 优先高亮当前编辑层中已关联到网络的 OA 图形。若版图无对应图形，勾选 **DSPF points if no shapes** 可显示每个网络最多 64 个提取节点的采样位置。**DSPF points only** 表示只定位坐标，没有确认金属连接。坐标必须与版图共用原点、方向和 μm 单位，否则请关闭该选项。采样点不能证明连通性。
 - 工具跟随打开面板时所在库和单元。换到别的设计时，从目标版图或原理图重新打开面板。每个目标建议只打开一个版图和一个原理图编辑视图。同类型多视图时只读取首个匹配窗口的选择。若命名不一致，先核对当前 DSPF 版本与顶层名称，再配置映射。
 
 ## DSPF 兼容性
 
-只接受单个自包含的扁平 DSPF，要求版本头、一个 `.SUBCKT`、至少一个 `*|NET` 和 `.ENDS`。扩展名可为 `.dspf`、`.pex.netlist` 等。拒绝普通 SPICE、RVE、外部 include 和多子电路。支持单行 R/C 和 `*|P`、`*|I`、`*|S` 记录，未实现任意多行表达式或器件模型求值。导入在本地同步完成，大文件可能需等待，切换网络时使用缓存。导入失败清空旧数据。使用本机 `/usr/bin/python3` 标准库，建议 Python 3.9 以上。路径可含空格，请避免单引号和换行。
+只接受单个自包含的扁平 DSPF，要求版本头、一个 `.SUBCKT`、至少一个 `*|NET` 和 `.ENDS`。扩展名可为 `.dspf`、`.pex.netlist` 等。拒绝普通 SPICE、RVE、外部 include 和多子电路。支持单行 R/C 和 `*|P`、`*|I`、`*|S` 记录，未实现任意多行表达式或器件模型求值。导入在本地同步完成，大文件可能需等待，切换网络时使用缓存。导入失败清空旧数据。使用本机 `/usr/bin/python3` 标准库，支持 Python 3.6 及以上，DSPF 与 CSV 可独立加载。路径可含空格，请避免单引号和换行。
 
 保留 **Annotate Layout + Schematic…** 批量反标入口。留空时按总电容排序，每个视图最多标注 30 个网络。用户需要查看一条网络及其邻网时优先使用 Net Inspector。
+
+## 边画线边看寄生
+
+1. 在可编辑版图打开 **goldFishToolkit → Parasitics → Trace Estimator…**，选对应工艺的 LayerStack CSV 并点 **Load CSV**。无需加载 DSPF。
+2. 点 **Start live**，确认状态栏显示 **On** 和目标单元。此时可以关闭面板。使用原生 **Create Path** 或 **Create Wire**，点下起点后移动鼠标。
+3. 线段旁的临时文字显示金属层、长度 × 线宽（µm）、当前段直流电阻（Ω）和相对 CSV 参考层的电容（fF）。**Path total** 在拐弯后追加整条 Path 的累计 R、C。**Liso** 可选，仅在当前直段足够长时显示孤立导体电感（pH）。
+4. 确认、取消或移出版图后，当前标注消失。下一条线会自动显示。要完全关闭，点 **Stop live** 或菜单 **Parasitics → Stop Live Estimates**。重新加载工艺表、关闭目标窗口或重载工具后需重新开启。
+
+![原生画线时的临时寄生提示](images/Live-routing.png)
+
+约每 0.1 秒检查一次输入，鼠标静止且参数不变时跳过重画。每次只跟随一个窗口，不更改原生命令、快捷键、网络或版图数据。颜色由显示资源 y0 决定。若显示 **No CSV match**，请把当前 OA 层名添加到 CSV 的 aliases 列并重新加载。**N/A** 表示缺少对应模型参数。
+
+读数基于编辑器的当前层、命令线宽和预览中心线。Path 累计值假设同层等宽，Wire 只显示当前段。转角、端部、过孔、邻线耦合及真实回流路径不计入。特殊吸附、自动绕障、变宽及多层布线可能使预览与最终图形不同。完成后用 **Estimate selection** 核对实际几何，签核请用 PEX 或 EM 仿真。
 
 ## 走线估算与工艺模板
 
@@ -75,6 +113,25 @@
 - Liso 采用 [Analog Devices 图 11.28 的直条导体近似](https://www.analog.com/media/en/training-seminars/design-handbooks/Linear-Design-Seminar-1995/Section11.pdf#page=33)。工具仅对单段直线且长度至少为宽度与厚度之和的 10 倍时显示。它是孤立导体估算值，未计入回流、互感、屏蔽或高频损耗。
 - 本版按图形独立估算，假设版图用户单位为 μm。不会合并重叠、追踪多层网络、识别实际参考平面覆盖、估算 Via 或任意 Polygon 的电流路径。结果仅用于布线时比较方案，最终以 PEX 或 EM 仿真为准。
 
+## 功率管阶梯金属线（Create Stair Line）
+
+打开可编辑版图，选择 **goldFishToolkit → Create Stair Line…** 或 **Layout Utilities → Create Stair Line…**。若版图快捷键 `%` 已被占用，工具会保留原绑定，此时请用菜单。旧入口 `gfStairLineGUI()`、`StairLineGUI()` 和 `CreateStairLine()` 仍可用。
+
+1. 检查面板顶部的库、单元、视图和 **Grid**。选择金属层与用途，或保留 **Use Current Entry Layer** 使用当前激活层。换窗口或换工艺后，从目标版图重新打开面板。
+2. 依次填写左端宽度 **Long side**、右端宽度 **Short side**、水平总长 **Line length** 和平台数 **Steps**。默认值分别为 70、10、400、6。尺寸单位与版图一致。左端宽度须大于或等于右端宽度，两端都须为正值。等宽时生成矩形轮廓。
+3. 点 **Pick in layout** 在版图中指定左下角，Esc 取消。也可以填写当前编辑视图的 X、Y，再点 **Place at X/Y**。落点吸附到最近的网格。工具只在确定位置后创建一个多边形，不使用剪贴板。原来的 `gfStairLinePlaceByPaste` 变量控制无参数调用时默认采用拾点还是面板坐标。
+4. 检查面板底部的实际位置。需要复核时，用 **Layout Utilities → Select Off-Grid or Non-45 Edges**。本工具只生成选定层的金属轮廓，不生成晶体管、过孔或网络连接。请按目标工艺复查 DRC、电流密度及连接。
+
+![阶梯线面板](images/Create-Stair-Line.png)
+
+### 怎样分配余量
+
+**Grid** 使用工具当前的 `gfSnapGrid`，默认 0.005。它必须对应整数个数据库单位。各输入尺寸须为网格的整数倍，离网格的尺寸会提示修改。工具保留输入的两端宽度与总长。设水平段数为 N，范围为 2 到 1000。非等宽图形包含 N 段水平平台和 N−1 段 45° 斜切。两端宽度差至少需要 N−1 格，总长减去宽度差后至少要留出 N 格。
+
+例如网格为 0.005，左宽 70，右宽 10，总长 400，分 6 段。五段斜切各下降 12，水平段共占 340，即 68000 格。工具分配四段 11333 格和两段 11334 格，水平长度分别为 56.665 和 56.670。斜切有余量时也按相同方式分配，每段的水平位移与垂直位移绝对值相等。写入后再次检查网格和角度，未通过检查时移除本次新图形。
+
+![默认参数生成的阶梯金属](images/Stair-metal.png)
+
 ## 网格及 45° 检查
 
 **goldFishToolkit → Layout Utilities** 中的操作只检查当前编辑层，不递归展开实例。默认 `gfSnapGrid=0.005`，网格需为整数个数据库单位。
@@ -94,5 +151,5 @@
 
 ## 测试和本地文件
 
-- 在仓库根目录运行 `/usr/bin/python3 -B -m unittest discover -s tests -v` 验证示例。运行 `bash verify_goldFishToolkit.sh` 将在临时目录创建测试库，成功时输出 `ALL PASS 135`。可用环境变量 `DBACCESS` 指定 dbAccess 可执行文件路径。
+- 在仓库根目录运行 `/usr/bin/python3 -B -m unittest discover -s tests -v` 验证示例。运行 `bash verify_goldFishToolkit.sh` 将在临时目录创建测试库，成功时输出 `ALL PASS 207`。可用环境变量 `DBACCESS` 指定 dbAccess 可执行文件路径。
 - 私有工艺参数与网表请保存在仓库之外，或放在忽略的 `local/` 中。请保留仓库内的空白模板和虚构示例。这些文件已被 Git 跟踪，修改后仍可能被提交。

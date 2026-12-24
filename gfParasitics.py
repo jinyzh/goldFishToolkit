@@ -1,12 +1,10 @@
-"""goldFishToolkit data import. Python 3.8+, standard library, no design writes."""
+"""goldFishToolkit data import. Python 3.6+, standard library, no design writes."""
 import csv
 import math
 import os
 import re
 import sys
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
-from pathlib import Path
 
 FIELDS = "layer aliases z_bottom_um thickness_um rs_ohm_sq reference_layer er_eff c_area_fF_um2 c_edge_fF_um".split()
 
@@ -89,21 +87,34 @@ def spice(token):
         m = VALUE.fullmatch(token)
         if not m:
             raise ValueError("unsupported RC value " + token)
-        return number(m[1]) * SCALE[m[2].lower()]
+        return number(m.group(1)) * SCALE[m.group(2).lower()]
 
 
-@dataclass
-class Net:
-    declared: float
-    cg: float = 0.
-    cc: float = 0.
-    rmax: float = 0.
-    nr: int = 0
-    xy: tuple = ()
-    ends: tuple = ()
-    counts: Counter = field(default_factory=Counter)
-    samples: list = field(default_factory=list)
-    peers: dict = field(default_factory=lambda: defaultdict(float))
+class Net(object):
+    __slots__ = (
+        "declared",
+        "cg",
+        "cc",
+        "rmax",
+        "nr",
+        "xy",
+        "ends",
+        "counts",
+        "samples",
+        "peers",
+    )
+
+    def __init__(self, declared):
+        self.declared = declared
+        self.cg = 0.0
+        self.cc = 0.0
+        self.rmax = 0.0
+        self.nr = 0
+        self.xy = ()
+        self.ends = ()
+        self.counts = Counter()
+        self.samples = []
+        self.peers = defaultdict(float)
 
 
 def validate_dspf(path):
@@ -157,6 +168,7 @@ def dspf(path):
     # Resolve all nodes before processing coupling to later net sections.
     nets, owner, coords, grounds = {}, {}, {}, {"0"}
     current = design = None
+    positions = defaultdict(dict)
     delimiter = ":"
     stats = Counter()
     for line in records(path):
@@ -190,6 +202,15 @@ def dspf(path):
                     coords[node] = tuple(number(v) for v in fields[pos:pos+2])
                 except ValueError:
                     continue
+                # Keep every distinct extraction location for reverse lookup.
+                # A missing explicit layer is unknown, never a guessed layer.
+                layer = "-"
+                for token in fields[pos+2:]:
+                    match = re.fullmatch(r"\$?LAYER=([A-Za-z0-9_.+-]+)", token, re.I)
+                    if match:
+                        layer = match.group(1)
+                        break
+                positions[(current, layer)][coords[node]] = None
                 # A bounded preview for layouts without stored connectivity.
                 if len(nets[current].samples) < 64 and tag == "*|S":
                     nets[current].samples.append(coords[node])
@@ -263,6 +284,17 @@ def dspf(path):
             yield ("X", name, *(v for pt in net.samples[i:i+8] for v in pt))
 
 
+    for (name, layer), points in positions.items():
+        group = []
+        for pt in points:
+            group.extend(pt)
+            if len(group) == 32:
+                yield ("K", name, layer, *group)
+                group = []
+        if group:
+            yield ("K", name, layer, *group)
+
+
 def encode(record):
     return "\t".join("-" if x is None else format(x, ".12g") if isinstance(x, float)
                      else str(x) for x in record) + "\n"
@@ -271,12 +303,17 @@ def encode(record):
 def main():
     mode, source, *dest = sys.argv[1:]
     try:
-        rows = list({"stack": stack, "dspf": dspf}[mode](Path(source)))
+        rows = list({"stack": stack, "dspf": dspf}[mode](source))
         text = "".join(map(encode, rows)) + "DONE\n"
     except Exception as exc:
         text = "ERROR\t" + " ".join(str(exc).split()) + "\n"
     if dest:
-        with os.fdopen(os.open(dest[0], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as out:
+        with os.fdopen(
+            os.open(dest[0], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600),
+            "w",
+            encoding="utf-8",
+            errors="replace",
+        ) as out:
             out.write(text)
     else:
         sys.stdout.write(text)

@@ -13,7 +13,7 @@ class ImportExamples(unittest.TestCase):
     def run_helper(self, mode, path, valid=True):
         result = subprocess.run(
             [sys.executable, "-I", str(ROOT / "gfParasitics.py"), mode, str(path)],
-            text=True, capture_output=True, check=False,
+            encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
         )
         self.assertEqual(result.returncode, 0 if valid else 1, result.stderr or result.stdout)
         lines = result.stdout.splitlines()
@@ -40,6 +40,33 @@ class ImportExamples(unittest.TestCase):
         self.assertAlmostEqual(sum(values), 10.0)
         for a, b, cc, count in pairs:
             self.assertIn([b, a, cc, count], pairs)
+
+    def test_full_reverse_index_is_not_the_preview(self):
+        lines = ["*|DSPF 1.5", ".subckt DEMO A", "*|NET A 1f"]
+        lines.extend("*|S (A:{} {} 4)".format(i, i) for i in range(100))
+        lines += ["*|S (A:100 0 4)", "*|S (A:101)", ".ends"]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "many.dspf"
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            rows = self.run_helper("dspf", path)
+        preview = [v for r in rows if r[0] == "X" for v in r[2:]]
+        lookup = [v for r in rows if r[:3] == ["K", "A", "-"] for v in r[3:]]
+        self.assertEqual(len(preview), 128)
+        self.assertEqual(len(lookup), 200)
+        self.assertIn("99", lookup)
+
+    def test_reverse_layers_and_terminals(self):
+        lines = ["*|DSPF 1.5", ".subckt DEMO A", "*|NET A 1f",
+                 "*|P (A O 0.0 -1 0)", "*|I (I0:D I0 D B 0.0 4.5 8)",
+                 "*|S (A:1 9 7 LAYER=M2)", "*|S (A:2 9 7 $LAYER=M1)",
+                 "*|S (A:3)", ".ends"]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "layers.dspf"
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            rows = self.run_helper("dspf", path)
+        tags = {r[2]: r[3:] for r in rows if r[0] == "K"}
+        self.assertEqual(tags, {"-": ["-1", "0", "4.5", "8"],
+                                "M2": ["9", "7"], "M1": ["9", "7"]})
 
     def test_layer_stack(self):
         example = ROOT / "LayerStack_example.csv"
