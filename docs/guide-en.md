@@ -6,7 +6,7 @@
 
 Keep [goldFishToolkit.il](../goldFishToolkit.il) and [gfParasitics.py](../gfParasitics.py) together. Use Linux with Virtuoso and `/usr/bin/python3` (Python 3.6 or later). The importer uses only the Python standard library. Avoid single quotes and newlines in paths.
 
-In the CIW, choose **Tools → SKILL IDE… → File → Open**. Open the SKILL file and choose **Load** from the editor’s context menu. This loads the toolkit for the current session. If the menu is missing in an existing window, open the view again.
+add **loadi("path/to/goldFishTookit.il")** into *.cdsinit*
 
 ## Inspect a net
 
